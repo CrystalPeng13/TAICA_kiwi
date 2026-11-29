@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 390" role="img" aria-labelledby="title desc">
+  <title id="title">Palette 上色任務的 FID 比較</title>
+  <desc id="desc">ImageNet 上色評估中，Palette 的 FID 為 15.78，低於 Regression、ColTran、PixColor 和 pix2pix。</desc>
+  <rect width="760" height="390" rx="22" fill="#fff"/>
+  <text x="34" y="42" fill="#22352f" font-family="system-ui, sans-serif" font-size="20" font-weight="700">ImageNet 上色｜FID 越低越好</text>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="#7b8982">
+    <text x="184" y="80">0</text><text x="275" y="80">5</text><text x="366" y="80">10</text><text x="457" y="80">15</text><text x="548" y="80">20</text><text x="639" y="80">25</text>
+  </g>
+  <g stroke="#e5ebe7" stroke-width="1">
+    <path d="M190 91V337M281 91V337M372 91V337M463 91V337M554 91V337M645 91V337"/>
+  </g>
+  <g font-family="system-ui, sans-serif" font-size="16" fill="#34443e">
+    <text x="34" y="123">pix2pix</text><text x="34" y="171">PixColor</text><text x="34" y="219">ColTran</text><text x="34" y="267">Regression</text>
+  </g>
+  <g>
+    <rect x="190" y="103" width="444" height="26" rx="8" fill="#cbd5d0"/><text x="646" y="122" fill="#41524a" font-family="system-ui,sans-serif" font-size="15">24.41</text>
+    <rect x="190" y="151" width="442" height="26" rx="8" fill="#b9c8c1"/><text x="644" y="170" fill="#41524a" font-family="system-ui,sans-serif" font-size="15">24.32</text>
+    <rect x="190" y="199" width="352" height="26" rx="8" fill="#8eb5a6"/><text x="554" y="218" fill="#41524a" font-family="system-ui,sans-serif" font-size="15">19.37</text>
+    <rect x="190" y="247" width="325" height="26" rx="8" fill="#77a995"/><text x="527" y="266" fill="#41524a" font-family="system-ui,sans-serif" font-size="15">17.89</text>
+    <rect x="190" y="295" width="287" height="26" rx="8" fill="#d47748"/><text x="489" y="314" fill="#b65e32" font-family="system-ui,sans-serif" font-size="16" font-weight="700">15.78</text>
+  </g>
+  <text x="34" y="315" fill="#b65e32" font-family="system-ui,sans-serif" font-size="16" font-weight="700">Palette</text>
+  <text x="34" y="365" fill="#7b8982" font-family="system-ui,sans-serif" font-size="12">來源：Palette, Table 1, p.5｜ImageNet validation colorization</text>
+</svg>

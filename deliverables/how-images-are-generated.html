@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>影像如何逐步生成</title>
+  <style>
+    :root {
+      --ink: #18252a;
+      --muted: #607078;
+      --paper: #f5f7fb;
+      --line: #dbe4ea;
+      --blue: #3568e8;
+      --violet: #7654d9;
+      --teal: #16877c;
+      --orange: #cf6b3b;
+      --soft: #e9efff;
+      --serif: Georgia, "Noto Serif TC", "PMingLiU", serif;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); font-family: var(--sans); background: radial-gradient(circle at 85% 5%, #e6eaff 0, transparent 28rem), radial-gradient(circle at 5% 90%, #e2f6f1 0, transparent 30rem), var(--paper); }
+    .deck { min-height: 100svh; display: grid; grid-template-rows: 1fr auto; }
+    .stage { width: min(100%, 1180px); margin: auto; padding: clamp(22px, 5vh, 58px) clamp(20px, 6vw, 82px) 2vh; }
+    .slide { display: none; min-height: min(75vh, 720px); padding: clamp(1.25rem, 3vw, 2.35rem); flex-direction: column; justify-content: center; gap: clamp(.85rem, 2vh, 1.35rem); border: 1px solid color-mix(in srgb, var(--accent) 17%, white); border-radius: 26px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent-soft) 68%, white), rgba(255,255,255,.92) 72%); box-shadow: 0 22px 60px rgba(27,42,55,.08); position: relative; overflow: hidden; }
+    .slide.active { display: flex; }
+    .slide::after { content: ""; position: absolute; width: 18rem; height: 18rem; right: -7rem; top: -7rem; border-radius: 50%; background: color-mix(in srgb, var(--accent) 12%, transparent); filter: blur(4px); pointer-events: none; }
+    .slide:nth-child(1) { --accent: var(--violet); --accent-soft: #efecff; }
+    .slide:nth-child(2) { --accent: var(--blue); --accent-soft: #e9efff; }
+    .slide:nth-child(3) { --accent: var(--teal); --accent-soft: #e4f6f1; }
+    .slide:nth-child(4) { --accent: var(--orange); --accent-soft: #fff0e6; }
+    .slide:nth-child(5) { --accent: var(--violet); --accent-soft: #f0ebff; }
+    .slide:nth-child(6) { --accent: var(--blue); --accent-soft: #e9efff; }
+    .slide:nth-child(7) { --accent: var(--teal); --accent-soft: #e4f6f1; }
+    .slide:nth-child(8) { --accent: var(--orange); --accent-soft: #fff0e6; }
+    .slide:nth-child(9) { --accent: var(--violet); --accent-soft: #efecff; }
+    h1, h2, p { margin: 0; }
+    h1, h2 { font-family: var(--serif); font-weight: 500; letter-spacing: -.04em; }
+    h1 { max-width: 900px; font-size: clamp(3.25rem, 8vw, 6.7rem); line-height: 1.03; }
+    h2 { max-width: 900px; font-size: clamp(2.15rem, 4.8vw, 4rem); line-height: 1.12; }
+    .eyebrow { width: fit-content; padding: .38rem .78rem; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, white); border: 1px solid color-mix(in srgb, var(--accent) 22%, white); color: var(--accent); font-size: .76rem; font-weight: 750; letter-spacing: .08em; }
+    .lead { max-width: 760px; color: var(--muted); font-size: clamp(1.15rem, 2.2vw, 1.5rem); line-height: 1.62; }
+    .body { max-width: 850px; color: #304047; font-size: clamp(1.03rem, 1.55vw, 1.24rem); line-height: 1.65; }
+    .source { margin-top: auto; padding-top: .8rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .78rem; line-height: 1.5; }
+    .source a { color: var(--accent); text-underline-offset: 3px; }
+    .flow { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem .7rem; font-size: clamp(1rem, 1.8vw, 1.35rem); }
+    .node { padding: .42rem .7rem; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--accent) 25%, white); background: color-mix(in srgb, var(--accent-soft) 78%, white); }
+    .arrow { color: var(--accent); font-size: 1.25em; font-weight: 700; }
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: stretch; }
+    .column { padding: 1rem 1.15rem; border: 1px solid color-mix(in srgb, var(--accent) 18%, white); border-radius: 15px; background: color-mix(in srgb, var(--accent-soft) 35%, white); }
+    .column h3 { margin: 0 0 .45rem; color: var(--accent); font-size: 1.03rem; }
+    .column p { color: var(--muted); line-height: 1.6; }
+    .equation { width: fit-content; max-width: 100%; overflow-x: auto; padding: .75rem 1rem; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--accent) 25%, white); background: color-mix(in srgb, var(--accent-soft) 82%, white); color: var(--accent); }
+    .equation math { display: block; font-family: var(--serif); font-size: clamp(1.05rem, 1.8vw, 1.38rem); }
+    .note { max-width: 850px; padding: .72rem 1rem; border-left: 3px solid var(--accent); border-radius: 0 11px 11px 0; background: color-mix(in srgb, var(--accent-soft) 38%, white); color: var(--muted); line-height: 1.58; }
+    .visual { display: grid; grid-template-columns: minmax(0, .95fr) minmax(290px, 1.05fr); gap: clamp(1rem, 3vw, 2rem); align-items: center; }
+    .visual-copy { display: flex; flex-direction: column; gap: .9rem; min-width: 0; }
+    figure { margin: 0; padding: .65rem; border: 1px solid color-mix(in srgb, var(--accent) 20%, white); border-radius: 16px; background: white; box-shadow: 0 12px 30px rgba(32,50,64,.08); }
+    figure img { display: block; width: 100%; max-height: 32vh; object-fit: contain; border-radius: 9px; }
+    figcaption { padding: .5rem .35rem .05rem; color: var(--muted); font-size: .78rem; line-height: 1.45; }
+    figcaption strong { color: var(--accent); }
+    .stage-map { display: grid; grid-template-columns: repeat(5, 1fr); gap: .6rem; align-items: end; }
+    .stage-map .bar { display: grid; place-items: center; min-height: var(--h); padding: .55rem; border-radius: 12px 12px 7px 7px; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 85%, white), color-mix(in srgb, var(--accent) 48%, white)); color: white; text-align: center; font-size: .85rem; font-weight: 700; }
+    .stage-map small { display: block; margin-top: .35rem; color: var(--muted); text-align: center; font-size: .74rem; }
+    .big-number { color: var(--accent); font-family: var(--serif); font-size: clamp(3.2rem, 7vw, 5.8rem); line-height: .95; }
+    ul { margin: .1rem 0 0; padding-left: 1.25rem; }
+    li { padding: .2rem 0 .35rem; color: #304047; font-size: clamp(1rem, 1.5vw, 1.2rem); line-height: 1.5; }
+    .controls { position: sticky; bottom: 0; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .72rem max(5vw, calc((100vw - 1180px)/2)); background: rgba(245,247,251,.93); backdrop-filter: blur(12px); border-top: 1px solid var(--line); }
+    button { min-width: 7rem; padding: .62rem .95rem; border: 1px solid var(--line); border-radius: 10px; background: white; color: var(--ink); font: inherit; cursor: pointer; }
+    button:hover, button:focus-visible { border-color: var(--blue); background: var(--blue); color: white; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .progress { display: flex; align-items: center; gap: .8rem; color: var(--muted); font-size: .88rem; }
+    progress { width: min(24vw, 190px); height: .4rem; accent-color: var(--blue); }
+    @media (max-width: 720px) { .stage { padding: 3vh 5vw 2vh; } .slide { min-height: 76vh; } .visual { grid-template-columns: 1fr; } .split { grid-template-columns: 1fr; } figure img { max-height: 25vh; } }
+    @media print { .deck { display: block; } .stage { width: auto; padding: 0; } .slide, .slide.active { display: flex; min-height: 100vh; page-break-after: always; padding: 8vh 8vw; } .controls { display: none; } }
+  </style>
+</head>
+<body>
+  <main class="deck" aria-label="影像如何逐步生成">
+    <div class="stage">
+      <section class="slide active" aria-labelledby="s1">
+        <p class="eyebrow">Diffusion 生成入門</p>
+        <h1 id="s1">影像如何<br>逐步生成</h1>
+        <p class="lead">從一張真實影像開始，模型如何把訊號逐步變成雜訊，再學會反方向走回一張新影像？</p>
+        <p class="body">本簡報根據 Wiki 中的 DDPM、Palette、SDEdit，並用 pix2pix 與 CycleGAN 作為對照。</p>
+        <div class="source">知識來源：<a href="../wiki/index.md">影像生成與影像轉換 Wiki</a></div>
+      </section>
+
+      <section class="slide" aria-labelledby="s2">
+        <p class="eyebrow">01 / 先分清楚</p>
+        <h2 id="s2">「一次生成」和「逐步生成」</h2>
+        <div class="split">
+          <div class="column"><h3>GAN 路線</h3><p>pix2pix 與 CycleGAN 讓生成器直接把輸入映射成輸出。判別器在訓練時提供「像不像真實資料」的訊號。</p><div class="flow" style="margin-top:1rem"><span class="node">輸入</span><span class="arrow">→</span><span class="node">G</span><span class="arrow">→</span><span class="node">輸出</span></div></div>
+          <div class="column"><h3>Diffusion 路線</h3><p>DDPM 把生成拆成很多次小幅去噪。每一步只修正一點點，最後從隨機雜訊得到影像。</p><div class="flow" style="margin-top:1rem"><span class="node">雜訊</span><span class="arrow">→</span><span class="node">去噪 × 多步</span><span class="arrow">→</span><span class="node">影像</span></div></div>
+        </div>
+        <p class="note">後面的重點是 diffusion 的「多步反向過程」；GAN 會作為理解方法差異的參照。</p>
+        <div class="source">來源：<a href="https://arxiv.org/abs/1611.07004">pix2pix</a> §3；<a href="https://arxiv.org/abs/1703.10593">CycleGAN</a> §3；<a href="https://arxiv.org/abs/2006.11239">DDPM</a> §2–3</div>
+      </section>
+
+      <section class="slide" aria-labelledby="s3">
+        <p class="eyebrow">02 / Forward process</p>
+        <h2 id="s3">第一步：把影像逐步加噪</h2>
+        <div class="visual">
+          <div class="visual-copy">
+            <div class="flow"><span class="node">x₀<br><small>清楚影像</small></span><span class="arrow">→ 加一點噪聲 →</span><span class="node">xₜ</span><span class="arrow">→ 更多噪聲 →</span><span class="node">xₜ</span></div>
+            <div class="equation" role="math" aria-label="DDPM 加噪公式"><math display="block"><mrow><msub><mi>x</mi><mi>t</mi></msub><mo>=</mo><msqrt><msub><mover><mi>α</mi><mo>¯</mo></mover><mi>t</mi></msub></msqrt><msub><mi>x</mi><mn>0</mn></msub><mo>+</mo><msqrt><mn>1</mn><mo>−</mo><msub><mover><mi>α</mi><mo>¯</mo></mover><mi>t</mi></msub></msqrt><mi>ε</mi></mrow></math></div>
+            <p class="body">前向過程是固定的，不需要模型學習。當步數足夠大，原始影像的結構會被高斯雜訊覆蓋。</p>
+          </div>
+          <div class="stage-map" aria-label="加噪程度示意"><div><div class="bar" style="--h:5rem">清楚</div><small>t = 0</small></div><div><div class="bar" style="--h:7rem">輪廓</div><small>早期</small></div><div><div class="bar" style="--h:9rem">模糊</div><small>中期</small></div><div><div class="bar" style="--h:11rem">高噪</div><small>後期</small></div><div><div class="bar" style="--h:13rem">雜訊</div><small>t = T</small></div></div>
+        </div>
+        <div class="source">來源：<a href="https://arxiv.org/abs/2006.11239">DDPM</a> Eq. 2, §2, p.2；Eq. 4, §3, p.3</div>
+      </section>
+
+      <section class="slide" aria-labelledby="s4">
+        <p class="eyebrow">03 / Reverse process</p>
+        <h2 id="s4">第二步：學會從雜訊往回走</h2>
+        <div class="visual">
+          <div class="visual-copy">
+            <div class="flow"><span class="node">xₜ<br><small>隨機雜訊</small></span><span class="arrow">→ 預測噪聲 →</span><span class="node">xₜ₋₁</span><span class="arrow">→ … →</span><span class="node">x₀<br><small>生成影像</small></span></div>
+            <p class="body">神經網路 εθ 接收目前的含噪影像與時間步 t，預測其中的噪聲；取走預測的噪聲後，得到稍微乾淨一點的影像。</p>
+            <div class="split"><div class="column"><p class="big-number">T = 1000</p><p>DDPM 實驗中的反向取樣步數</p></div><div class="column"><p class="big-number">3.17</p><p>CIFAR-10 報告的 FID</p></div></div>
+          </div>
+          <figure><img src="../raw/figures/ddpm-samples-fig4.png" alt="DDPM 的 LSUN bedroom 生成樣本"><figcaption><strong>DDPM Fig. 4</strong>｜反向過程最後得到的 LSUN bedroom 樣本。</figcaption></figure>
+        </div>
+        <div class="source">來源：<a href="https://arxiv.org/abs/2006.11239">DDPM</a> Eq. 11–14, §3, p.3–4；Fig. 4、§4, p.5–6</div>
+      </section>
+
+      <section class="slide" aria-labelledby="s5">
+        <p class="eyebrow">04 / 為什麼要很多小步</p>
+        <h2 id="s5">每一步只做小修正，結構和細節逐漸出現</h2>
+        <div class="stage-map" style="--accent:var(--orange); --accent-soft:#fff0e6;">
+          <div><div class="bar" style="--h:5rem">雜訊</div><small>沒有內容</small></div><div><div class="bar" style="--h:7rem">大輪廓</div><small>先決定結構</small></div><div><div class="bar" style="--h:9rem">物件形狀</div><small>補上語義</small></div><div><div class="bar" style="--h:11rem">紋理</div><small>補上細節</small></div><div><div class="bar" style="--h:13rem">影像</div><small>可觀看結果</small></div>
+        </div>
+        <p class="body">DDPM 的實驗觀察到，反向過程會先形成較大的影像結構，再逐步補上細節。這也解釋了 diffusion 為何能產生多樣結果：每次從不同雜訊出發，都可能走出不同的細節。</p>
+        <p class="note">代價是取樣需要多次神經網路評估；這是 diffusion 與一次前向生成模型的重要差異。</p>
+        <div class="source">來源：<a href="https://arxiv.org/abs/2006.11239">DDPM</a> §4.3, p.7；限制見 §4, p.5</div>
+      </section>
+
+      <section class="slide" aria-labelledby="s6">
+        <p class="eyebrow">05 / 加上條件</p>
+        <h2 id="s6">Palette：輸入影像會一路陪著去噪</h2>
+        <div class="visual">
+          <div class="visual-copy">
+            <div class="flow"><span class="node">條件 x<br><small>灰階／遮罩／邊界</small></span><span class="arrow">＋</span><span class="node">含噪 yₜ</span><span class="arrow">→</span><span class="node">去噪 y</span></div>
+            <div class="equation" role="math" aria-label="Palette 條件式去噪目標"><math display="block"><mrow><mi>ℒ</mi><mo>=</mo><mi>𝔼</mi><mo>[</mo><msup><mrow><mo>‖</mo><mi>ε</mi><mo>−</mo><msub><mi>ε</mi><mi>θ</mi></msub><mo>(</mo><msub><mi>y</mi><mi>t</mi></msub><mo>,</mo><mi>x</mi><mo>,</mo><mi>t</mi><mo>)</mo><mo>‖</mo></mrow><mn>2</mn></msup><mo>]</mo></mrow></math></div>
+            <ul><li>上色：用灰階影像保留輪廓</li><li>修補：用遮罩指定需要生成的位置</li><li>擴圖與 JPEG 修復：用輸入影像限制結果</li></ul>
+          </div>
+          <figure><img src="../assets/figures/palette-fid-comparison.svg" alt="Palette ImageNet 上色 FID 比較"><figcaption><strong>Palette Table 1 重繪</strong>｜ImageNet 上色設定中，Palette FID 為 15.78。</figcaption></figure>
+        </div>
+        <div class="source">來源：<a href="https://arxiv.org/abs/2111.05826">Palette</a> §3、§5.1, p.3–5；Table 1, p.5</div>
+      </section>
+
+      <section class="slide" aria-labelledby="s7">
+        <p class="eyebrow">06 / 從 guide 開始</p>
+        <h2 id="s7">SDEdit：先保留想法，再讓模型補細節</h2>
+        <div class="visual">
+          <div class="visual-copy">
+            <div class="flow"><span class="node">草圖／筆畫</span><span class="arrow">加噪到 t₀ →</span><span class="node">反向 SDE</span><span class="arrow">→</span><span class="node">逼真影像</span></div>
+            <div class="equation" role="math" aria-label="SDEdit 從加噪 guide 啟動反向 SDE"><math display="block"><mrow><msub><mi>x</mi><msub><mi>t</mi><mn>0</mn></msub></msub><mo>∼</mo><msub><mi>p</mi><mrow><msub><mi>t</mi><mn>0</mn></msub><mo>|</mo><mn>0</mn></mrow></msub><mo>(</mo><mi>x</mi><mo>|</mo><msup><mi>x</mi><mtext>guide</mtext></msup><mo>)</mo><mo>→</mo><mtext>reverse SDE</mtext><mo>→</mo><msub><mi>x</mi><mn>0</mn></msub></mrow></math></div>
+            <p class="body">t₀ 小，結果比較忠於 guide；t₀ 大，模型有更多空間重塑影像，也更可能偏離原始指引。</p>
+          </div>
+          <figure><img src="../raw/figures/sdedit-sketch-results-fig5.png" alt="SDEdit 從使用者筆畫生成 bedroom、church 與人像影像"><figcaption><strong>SDEdit Fig. 5</strong>｜從使用者筆畫生成逼真且保留布局的影像。</figcaption></figure>
+        </div>
+        <div class="source">來源：<a href="https://arxiv.org/abs/2108.01073">SDEdit</a> §3, p.4–5；Fig. 5、Table 1, p.7</div>
+      </section>
+
+      <section class="slide" aria-labelledby="s8">
+        <p class="eyebrow">07 / 和 GAN 對照</p>
+        <h2 id="s8">同樣是影像轉換，生成程序不同</h2>
+        <div class="split">
+          <div class="column"><h3>pix2pix</h3><p>有成對資料，直接學輸入到目標的映射。輸出速度快，但需要對齊的訓練影像。</p><div class="flow" style="margin-top:1rem"><span class="node">x</span><span class="arrow">→ G →</span><span class="node">y</span></div></div>
+          <div class="column"><h3>CycleGAN</h3><p>只有兩個領域集合，用循環一致性約束兩個方向。適合非配對轉換，但語義對應不一定正確。</p><div class="flow" style="margin-top:1rem"><span class="node">X</span><span class="arrow">→ G →</span><span class="node">Y</span><span class="arrow">→ F →</span><span class="node">X′</span></div></div>
+          <div class="column"><h3>Diffusion</h3><p>從雜訊開始，反覆預測並移除噪聲。取樣較慢，但能表達多樣輸出。</p><div class="flow" style="margin-top:1rem"><span class="node">xₜ</span><span class="arrow">→ … →</span><span class="node">x₀</span></div></div>
+          <div class="column"><h3>判斷方法</h3><p>先看資料是否配對，再看是否需要使用者 guide，以及能否接受多步取樣成本。</p></div>
+        </div>
+        <div class="source">來源：<a href="https://arxiv.org/abs/1611.07004">pix2pix</a> §3–4；<a href="https://arxiv.org/abs/1703.10593">CycleGAN</a> §3、§6；<a href="https://arxiv.org/abs/2006.11239">DDPM</a> §2–4；<a href="https://arxiv.org/abs/2111.05826">Palette</a> §3–5</div>
+      </section>
+
+      <section class="slide" aria-labelledby="s9">
+        <p class="eyebrow">總結</p>
+        <h2 id="s9">影像生成可以拆成三個問題</h2>
+        <ul>
+          <li><strong>從哪裡開始？</strong> DDPM 從隨機雜訊開始；SDEdit 從加噪的使用者 guide 開始。</li>
+          <li><strong>每一步預測什麼？</strong> 模型預測目前影像裡的噪聲，逐步把它移除。</li>
+          <li><strong>要保留什麼條件？</strong> Palette 把輸入影像一路提供給去噪網路，控制輸出符合任務。</li>
+        </ul>
+        <p class="lead">所以「逐步生成」不是把一張圖一次畫完，而是讓模型在許多小步中，先決定結構，再補上細節。</p>
+        <div class="source">本簡報由 <a href="../wiki/index.md">影像生成與影像轉換 Wiki</a> 整理｜可用方向鍵、PageUp／PageDown、Home／End 瀏覽</div>
+      </section>
+    </div>
+    <nav class="controls" aria-label="簡報控制">
+      <button id="prev" type="button">← 上一張</button>
+      <div class="progress"><span id="counter">1 / 9</span><progress id="bar" max="9" value="1"></progress></div>
+      <button id="next" type="button">下一張 →</button>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const slides = [...document.querySelectorAll('.slide')];
+      const prev = document.querySelector('#prev');
+      const next = document.querySelector('#next');
+      const counter = document.querySelector('#counter');
+      const bar = document.querySelector('#bar');
+      let current = 0;
+      function show(index) {
+        current = Math.max(0, Math.min(slides.length - 1, index));
+        slides.forEach((slide, i) => { slide.classList.toggle('active', i === current); slide.setAttribute('aria-hidden', i === current ? 'false' : 'true'); });
+        counter.textContent = `${current + 1} / ${slides.length}`;
+        bar.value = current + 1;
+        prev.disabled = current === 0;
+        next.disabled = current === slides.length - 1;
+        document.title = `${slides[current].querySelector('h1, h2').textContent.trim()}｜影像如何逐步生成`;
+      }
+      prev.addEventListener('click', () => show(current - 1));
+      next.addEventListener('click', () => show(current + 1));
+      document.addEventListener('keydown', event => { if (event.key === 'ArrowRight' || event.key === 'PageDown') show(current + 1); if (event.key === 'ArrowLeft' || event.key === 'PageUp') show(current - 1); if (event.key === 'Home') show(0); if (event.key === 'End') show(slides.length - 1); });
+      show(0);
+    })();
+  </script>
+</body>
+</html>

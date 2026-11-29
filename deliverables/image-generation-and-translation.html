@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f3ec">
+  <title>影像如何被翻譯與生成</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f3f4f8;
+      --ink: #172522;
+      --muted: #5d6b66;
+      --line: #dce4df;
+      --green: #236455;
+      --orange: #c26b43;
+      --pale: #e8f0eb;
+      --accent: #347b70;
+      --accent-soft: #e8f4f0;
+      --serif: Georgia, "Noto Serif TC", "PMingLiU", serif;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: radial-gradient(ellipse at 8% 8%, #e5e7ff 0, transparent 30rem), radial-gradient(ellipse at 90% 30%, #dff4ee 0, transparent 34rem), var(--paper); color: var(--ink); font-family: var(--sans); }
+    .deck { min-height: 100svh; display: grid; grid-template-rows: 1fr auto; }
+    .stage { width: min(100%, 1180px); margin: auto; padding: clamp(28px, 6vh, 64px) clamp(24px, 7vw, 88px) 3vh; }
+    .slide { position: relative; isolation: isolate; display: none; min-height: min(74vh, 730px); flex-direction: column; justify-content: center; gap: clamp(1rem, 2.2vh, 1.45rem); padding: clamp(1.1rem, 3vw, 2.25rem); border: 1px solid color-mix(in srgb, var(--accent) 15%, white); border-radius: 26px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent-soft) 76%, white), rgba(255,255,255,.82) 68%); box-shadow: 0 22px 60px rgba(34,48,59,.07); }
+    .slide.active { display: flex; }
+    .slide::after { content: ""; position: absolute; z-index: -1; top: 1.5rem; right: 1.5rem; width: clamp(5rem, 12vw, 9rem); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--accent) 25%, white), color-mix(in srgb, var(--accent) 5%, transparent) 70%); filter: blur(2px); opacity: .8; }
+    .slide:nth-child(1) { --accent: #6554d9; --accent-soft: #eeebff; }
+    .slide:nth-child(2) { --accent: #15816e; --accent-soft: #e2f4ee; }
+    .slide:nth-child(3) { --accent: #d16a3d; --accent-soft: #fff0e7; }
+    .slide:nth-child(4) { --accent: #7655c7; --accent-soft: #f0eaff; }
+    .slide:nth-child(5) { --accent: #25799b; --accent-soft: #e5f3f9; }
+    .slide:nth-child(6) { --accent: #3f7c55; --accent-soft: #eaf4e8; }
+    .slide:nth-child(7) { --accent: #c05f8d; --accent-soft: #faeaf2; }
+    .slide:nth-child(8) { --accent: #ca702b; --accent-soft: #fff0df; }
+    .slide:nth-child(9) { --accent: #3476b5; --accent-soft: #e8f1fb; }
+    .slide:nth-child(10) { --accent: #54844a; --accent-soft: #edf4e8; }
+    .slide:nth-child(11) { --accent: #6554d9; --accent-soft: #eeebff; }
+    .eyebrow { width: fit-content; color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, white); border: 1px solid color-mix(in srgb, var(--accent) 20%, white); border-radius: 999px; padding: .38rem .8rem; font-size: .76rem; font-weight: 700; letter-spacing: .08em; }
+    h1, h2, p { margin: 0; }
+    h1, h2 { font-family: var(--serif); font-weight: 500; letter-spacing: -.035em; }
+    h1 { max-width: 900px; font-size: clamp(3rem, 7vw, 6rem); line-height: 1.06; }
+    h2 { max-width: 900px; font-size: clamp(2.05rem, 4.5vw, 3.7rem); line-height: 1.14; }
+    .lead { max-width: 760px; color: var(--muted); font-size: clamp(1.15rem, 2.2vw, 1.55rem); line-height: 1.65; }
+    .body { max-width: 900px; font-size: clamp(1.05rem, 1.65vw, 1.3rem); line-height: 1.65; }
+    .flow { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem .85rem; margin: .35rem 0; font-size: clamp(1rem, 1.7vw, 1.35rem); line-height: 1.5; }
+    .step { padding: .32rem .65rem; border: 1px solid color-mix(in srgb, var(--accent) 22%, white); border-radius: 10px; background: color-mix(in srgb, var(--accent-soft) 76%, white); }
+    .arrow { color: var(--accent); font-size: 1.15em; }
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: stretch; }
+    .column { border: 1px solid color-mix(in srgb, var(--accent) 16%, white); border-radius: 14px; background: color-mix(in srgb, var(--accent-soft) 38%, white); padding: 1rem 1.15rem; }
+    .column h3 { margin: 0 0 .5rem; color: var(--accent); font-size: 1.02rem; font-weight: 700; }
+    .column p { color: var(--muted); line-height: 1.6; }
+    ul { margin: .1rem 0 0; padding-left: 1.25em; max-width: 880px; }
+    li { padding: .18rem 0 .45rem .2rem; font-size: clamp(1.03rem, 1.6vw, 1.25rem); line-height: 1.55; }
+    .equation { width: fit-content; max-width: 100%; overflow-x: auto; padding: .8rem 1.1rem; border: 1px solid color-mix(in srgb, var(--accent) 25%, white); border-radius: 14px; background: color-mix(in srgb, var(--accent-soft) 78%, white); color: var(--accent); line-height: 1.55; }
+    .equation math { display: block; font-family: var(--serif); font-size: clamp(1.08rem, 1.8vw, 1.4rem); }
+    .equation math + math { margin-top: .35rem; }
+    .visual-pair { display: grid; grid-template-columns: minmax(0, .9fr) minmax(260px, 1.1fr); gap: clamp(1rem, 3vw, 2rem); align-items: center; }
+    .visual-copy { display: flex; flex-direction: column; gap: .9rem; min-width: 0; }
+    .paper-figure { margin: 0; padding: .65rem; border: 1px solid color-mix(in srgb, var(--accent) 22%, white); border-radius: 16px; background: #fff; box-shadow: 0 12px 30px rgba(30,45,40,.08); }
+    .paper-figure img { display: block; width: 100%; max-height: 30vh; object-fit: contain; border-radius: 9px; }
+    .paper-figure figcaption { padding: .55rem .35rem .1rem; color: var(--muted); font-size: .8rem; line-height: 1.45; }
+    .paper-figure figcaption strong { color: var(--accent); }
+    .chart-figure img { max-height: 34vh; }
+    .note { max-width: 850px; padding: .8rem 1rem; border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0; background: color-mix(in srgb, var(--accent-soft) 38%, white); color: var(--muted); font-size: .94rem; line-height: 1.6; }
+    .source { margin-top: auto; padding-top: .8rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .78rem; line-height: 1.55; }
+    .source a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    .controls { position: sticky; bottom: 0; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .75rem max(5vw, calc((100vw - 1180px)/2)); background: rgba(244,245,242,.94); backdrop-filter: blur(12px); border-top: 1px solid var(--line); }
+    .controls button { border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); padding: .65rem 1rem; min-width: 7rem; font: inherit; cursor: pointer; transition: background .16s ease, color .16s ease, border-color .16s ease; }
+    .controls button:hover, .controls button:focus-visible { border-color: var(--green); background: var(--green); color: #fff; }
+    .controls button:disabled { opacity: .45; cursor: not-allowed; }
+    .progress-wrap { display: flex; align-items: center; gap: .8rem; color: var(--muted); font-size: .9rem; }
+    progress { width: min(24vw, 180px); height: .4rem; accent-color: var(--green); }
+    .tiny { color: var(--muted); font-size: .92rem; line-height: 1.6; }
+    .big-number { font-family: var(--serif); color: var(--orange); font-size: clamp(3.5rem, 8vw, 6.5rem); line-height: 1; }
+    @media (max-width: 680px) {
+      .stage { padding: 4vh 6vw 2vh; }
+      .slide { min-height: 73vh; gap: 1rem; }
+      .split { grid-template-columns: 1fr; gap: 1.2rem; }
+      .visual-pair { grid-template-columns: 1fr; }
+      .paper-figure img, .chart-figure img { max-height: 24vh; }
+      .controls { padding: .65rem 4vw; }
+      .controls button { min-width: auto; }
+      progress { width: 17vw; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+    @media print {
+      .deck { display: block; }
+      .stage { width: auto; padding: 0; }
+      .slide, .slide.active { display: flex; min-height: 100vh; page-break-after: always; padding: 8vh 8vw; }
+      .controls { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="deck" aria-label="影像生成與轉換教學簡報">
+    <div class="stage">
+      <section class="slide active" aria-labelledby="s1">
+        <p class="eyebrow">影像生成與轉換入門</p>
+        <h1 id="s1">影像如何被<br>翻譯與生成</h1>
+        <p class="lead">從 pix2pix、CycleGAN 到 diffusion：看模型如何把一張圖變成另一種圖。</p>
+        <p class="tiny">依五篇論文整理｜可用方向鍵或下方按鈕瀏覽</p>
+        <div class="source">知識來源：<a href="../wiki/index.md">影像生成與影像轉換 Wiki</a></div>
+      </section>
+
+      <section class="slide" aria-labelledby="s2">
+        <p class="eyebrow">01 / 問題</p>
+        <h2 id="s2">輸入與輸出，是同一場景的兩種表示</h2>
+        <p class="body">影像轉換模型接收一張來源圖，產生符合目標領域或使用者條件的影像。</p>
+        <div class="flow" aria-label="影像轉換的例子">
+          <span class="step">標籤圖</span><span class="arrow">→</span><span class="step">街景照片</span>
+          <span class="step">黑白照片</span><span class="arrow">→</span><span class="step">彩色照片</span>
+          <span class="step">草圖</span><span class="arrow">→</span><span class="step">完成影像</span>
+        </div>
+        <p class="note">同一輸入有時存在多種合理輸出，例如黑白照片的顏色無法只靠像素唯一決定。</p>
+        <div class="source">來源：<a href="https://arxiv.org/abs/1611.07004">pix2pix</a> §1, p.1–2；<a href="https://arxiv.org/abs/2111.05826">Palette</a> §1, p.1</div>
+      </section>
+
+      <section class="slide" aria-labelledby="s3">
+        <p class="eyebrow">02 / 成對監督</p>
+        <h2 id="s3">pix2pix：每張輸入都有對應答案</h2>
+        <div class="visual-pair">
+          <div class="visual-copy">
+            <div class="flow"><span class="step">輸入 x</span><span class="arrow">→ G →</span><span class="step">輸出 G(x)</span></div>
+            <p class="body">cGAN 鼓勵逼真感，L1 讓結果對上目標；U-Net 的 skip connections 保留輪廓與位置。</p>
+            <p class="note">需要對齊的成對影像。PatchGAN 看局部細節，L1 補足整體對應。</p>
+          </div>
+          <figure class="paper-figure">
+            <img src="../raw/figures/pix2pix-unet-fig3.png" alt="pix2pix 論文比較 encoder-decoder 與帶有 skip connections 的 U-Net 架構">
+            <figcaption><strong>原論文 Fig. 3</strong>｜U-Net 把編碼端的空間線索傳到解碼端。</figcaption>
+          </figure>
+        </div>
+        <div class="source">來源：<a href="https://arxiv.org/abs/1611.07004">pix2pix</a> §3.2.1, Fig. 3, p.3–4；§4, p.4–6</div>
+      </section>
+
+      <section class="slide" aria-labelledby="s4">
+        <p class="eyebrow">03 / 非配對監督</p>
+        <h2 id="s4">CycleGAN：只有兩個影像集合</h2>
+        <div class="visual-pair">
+          <div class="visual-copy">
+            <div class="flow"><span class="step">X</span><span class="arrow">→ G →</span><span class="step">Y</span><span class="arrow">→ F →</span><span class="step">X′</span></div>
+            <div class="equation" role="math" aria-label="CycleGAN 循環一致性損失：正向與反向轉換後都應回到原圖">
+              <math display="block"><mrow><msub><mi>ℒ</mi><mi>cyc</mi></msub><mo>=</mo><msub><mi>𝔼</mi><mi>x</mi></msub><mo>[</mo><msub><mrow><mo>‖</mo><mi>F</mi><mo>(</mo><mi>G</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>)</mo><mo>−</mo><mi>x</mi><mo>‖</mo></mrow><mn>1</mn></msub><mo>]</mo><mo>+</mo><msub><mi>𝔼</mi><mi>y</mi></msub><mo>[</mo><msub><mrow><mo>‖</mo><mi>G</mi><mo>(</mo><mi>F</mi><mo>(</mo><mi>y</mi><mo>)</mo><mo>)</mo><mo>−</mo><mi>y</mi><mo>‖</mo></mrow><mn>1</mn></msub><mo>]</mo></mrow></math>
+            </div>
+            <p class="body">雙向映射與循環損失減少任意配對，但不能保證每個物件都被正確翻譯。</p>
+          </div>
+          <figure class="paper-figure">
+            <img src="../raw/figures/cyclegan-examples-fig4.png" alt="CycleGAN 論文展示輸入、跨領域輸出及循環重建的範例">
+            <figcaption><strong>原論文 Fig. 4</strong>｜輸入、轉換結果與循環重建。</figcaption>
+          </figure>
+        </div>
+        <div class="source">來源：<a href="https://arxiv.org/abs/1703.10593">CycleGAN</a> §3.2, Fig. 4；§6, p.9</div>
+      </section>
+
+      <section class="slide" aria-labelledby="s5">
+        <p class="eyebrow">04 / 兩種 GAN 設定</p>
+        <h2 id="s5">資料配對方式，決定模型怎麼受約束</h2>
+        <div class="split">
+          <div class="column"><h3>pix2pix｜有配對</h3><p>每張來源影像有明確目標。L1 直接教模型輸出應對應到哪裡。</p><p class="tiny">代價：必須蒐集與對齊配對資料。</p></div>
+          <div class="column"><h3>CycleGAN｜無配對</h3><p>只有來源領域和目標領域的集合。雙向生成器以循環一致性約束彼此。</p><p class="tiny">代價：領域分布相符，不代表每張圖的語義轉換都正確。</p></div>
+        </div>
+        <p class="note">兩種方法都是 GAN 路線；它們的差別主要在訓練資料如何對應，以及如何保留輸入資訊。</p>
+        <div class="source">來源：<a href="https://arxiv.org/abs/1611.07004">pix2pix</a> §3–4, p.3–6；<a href="https://arxiv.org/abs/1703.10593">CycleGAN</a> §1、§3, p.1–5</div>
+      </section>
+
+      <section class="slide" aria-labelledby="s6">
+        <p class="eyebrow">05 / Diffusion 基礎</p>
+        <h2 id="s6">先把影像逐步加噪，再學會反向還原</h2>
+        <div class="visual-pair">
+          <div class="visual-copy">
+            <div class="flow"><span class="step">真實圖</span><span class="arrow">加噪 →</span><span class="step">雜訊</span></div>
+            <div class="equation" role="math" aria-label="DDPM 在任意時間步將原圖與高斯雜訊組合">
+              <math display="block"><mrow><msub><mi>x</mi><mi>t</mi></msub><mo>=</mo><msqrt><msub><mover><mi>α</mi><mo>¯</mo></mover><mi>t</mi></msub></msqrt><msub><mi>x</mi><mn>0</mn></msub><mo>+</mo><msqrt><mn>1</mn><mo>−</mo><msub><mover><mi>α</mi><mo>¯</mo></mover><mi>t</mi></msub></msqrt><mi>ε</mi></mrow></math>
+            </div>
+            <p class="body">網路學會預測雜訊；生成時從隨機雜訊開始，反覆去噪。</p>
+            <div class="split">
+              <div class="column"><p class="big-number">3.17</p><p>FID｜CIFAR-10</p></div>
+              <div class="column"><p class="big-number">1000</p><p>反向取樣步數</p></div>
+            </div>
+          </div>
+          <figure class="paper-figure">
+            <img src="../raw/figures/ddpm-samples-fig4.png" alt="DDPM 論文生成的 LSUN bedroom 影像樣本">
+            <figcaption><strong>原論文 Fig. 4</strong>｜LSUN bedroom 生成樣本（FID 4.90）。</figcaption>
+          </figure>
+        </div>
+        <div class="source">來源：<a href="https://arxiv.org/abs/2006.11239">DDPM</a> Eq. 4, §3, p.3–4；Fig. 4、§4, p.5–6</div>
+      </section>
+
+      <section class="slide" aria-labelledby="s7">
+        <p class="eyebrow">06 / 條件式 Diffusion</p>
+        <h2 id="s7">Palette：同一套去噪架構，處理多種轉換</h2>
+        <div class="visual-pair">
+          <div class="visual-copy">
+            <div class="flow"><span class="step">條件影像 x</span><span class="arrow">＋</span><span class="step">含噪 yₜ</span><span class="arrow">→</span><span class="step">去噪輸出 y</span></div>
+            <div class="equation" role="math" aria-label="Palette 的條件式雜訊預測目標">
+              <math display="block"><mrow><mi>ℒ</mi><mo>=</mo><mi>𝔼</mi><mo>[</mo><msup><mrow><mo>‖</mo><mi>ε</mi><mo>−</mo><msub><mi>ε</mi><mi>θ</mi></msub><mo>(</mo><msub><mi>y</mi><mi>t</mi></msub><mo>,</mo><mi>x</mi><mo>,</mo><mi>t</mi><mo>)</mo><mo>‖</mo></mrow><mn>2</mn></msup><mo>]</mo></mrow></math>
+            </div>
+            <p class="body">同一框架處理上色、修補、擴圖與 JPEG 修復；輸入影像在每一步提供條件。</p>
+            <p class="note">FID 圖只比較同一 ImageNet 上色設定；不代表所有任務的總排名。</p>
+          </div>
+          <figure class="paper-figure chart-figure">
+            <img src="../assets/figures/palette-fid-comparison.svg" alt="Palette 上色任務 FID 長條圖：pix2pix 24.41、PixColor 24.32、ColTran 19.37、Regression 17.89、Palette 15.78，數值越低越好">
+            <figcaption><strong>ImageNet 上色比較</strong>｜FID 越低越好；Palette 得分 15.78。</figcaption>
+          </figure>
+        </div>
+        <div class="source">來源：<a href="https://arxiv.org/abs/2111.05826">Palette</a> §3、§5.1, p.3–5；Table 1, p.5；限制見 §5.7, p.8</div>
+      </section>
+
+      <section class="slide" aria-labelledby="s8">
+        <p class="eyebrow">07 / 使用者引導</p>
+        <h2 id="s8">SDEdit：從草圖出發，保留想法並補上細節</h2>
+        <div class="visual-pair">
+          <div class="visual-copy">
+            <div class="flow"><span class="step">guide</span><span class="arrow">加噪 t₀ →</span><span class="step">反向 SDE</span><span class="arrow">→</span><span class="step">生成圖</span></div>
+            <div class="equation" role="math" aria-label="SDEdit 將 guide 加噪至 t 零，再啟動反向 SDE">
+              <math display="block"><mrow><msub><mi>x</mi><msub><mi>t</mi><mn>0</mn></msub></msub><mo>∼</mo><msub><mi>p</mi><mrow><msub><mi>t</mi><mn>0</mn></msub><mo>|</mo><mn>0</mn></mrow></msub><mo>(</mo><mi>x</mi><mo>|</mo><msup><mi>x</mi><mtext>guide</mtext></msup><mo>)</mo><mo>→</mo><mtext>reverse SDE</mtext><mo>→</mo><msub><mi>x</mi><mn>0</mn></msub></mrow></math>
+            </div>
+            <p class="body">t₀ 越大，模型能重塑越多細節，但輸出也更可能偏離 guide。</p>
+            <p class="note">LSUN bedroom 比較中，98.09% 受試者偏好 SDEdit 勝過 StyleGAN2-ADA；這是偏好率，不是準確率提升。</p>
+          </div>
+          <figure class="paper-figure">
+            <img src="../raw/figures/sdedit-sketch-results-fig5.png" alt="SDEdit 將使用者畫的草圖或筆畫轉成逼真 bedroom、church 和人像影像的論文結果">
+            <figcaption><strong>原論文 Fig. 5</strong>｜從使用者筆畫生成逼真且保留布局的影像。</figcaption>
+          </figure>
+        </div>
+        <div class="source">來源：<a href="https://arxiv.org/abs/2108.01073">SDEdit</a> §3, p.4–5；Table 1、Fig. 5, p.7</div>
+      </section>
+
+      <section class="slide" aria-labelledby="s9">
+        <p class="eyebrow">08 / 方法選擇</p>
+        <h2 id="s9">先問資料與控制需求，再挑方法</h2>
+        <div class="split">
+          <div class="column"><h3>有成對訓練影像</h3><p>可先看 pix2pix；適合輸入與目標逐張對應的轉換。</p></div>
+          <div class="column"><h3>只有兩個領域集合</h3><p>可看 CycleGAN；要留意語義錯配和幾何轉換限制。</p></div>
+          <div class="column"><h3>修復或條件轉換</h3><p>可看 Palette；多任務通用性高，推論較慢。</p></div>
+          <div class="column"><h3>人提供草圖或局部 guide</h3><p>可看 SDEdit；用加噪程度調整真實感與保真度。</p></div>
+        </div>
+        <p class="note">這是依論文設定整理的入門選擇方式，不是跨論文的統一排行榜。</p>
+        <div class="source">來源：<a href="https://arxiv.org/abs/1611.07004">pix2pix</a>；<a href="https://arxiv.org/abs/1703.10593">CycleGAN</a>；<a href="https://arxiv.org/abs/2111.05826">Palette</a>；<a href="https://arxiv.org/abs/2108.01073">SDEdit</a>，方法與限制段落</div>
+      </section>
+
+      <section class="slide" aria-labelledby="s10">
+        <p class="eyebrow">09 / 檢查輸出</p>
+        <h2 id="s10">影像看起來合理，還要確認它有照條件做</h2>
+        <div class="split">
+          <div class="column"><h3>對應是否正確</h3><p>輸入輪廓、位置或語義是否保留？pix2pix 與 CycleGAN 各自有配對品質與映射歧義問題。</p></div>
+          <div class="column"><h3>細節是否有根據</h3><p>顏色、物件或補出的區域是否是模型合理生成，而非來源明確提供？</p></div>
+          <div class="column"><h3>取樣成本是否可接受</h3><p>Diffusion 需要多次去噪；速度與輸出多樣性也要納入選擇。</p></div>
+          <div class="column"><h3>來源是否可追溯</h3><p>比較實驗要核對資料集、指標與論文頁碼，避免把不同協定的數字直接排序。</p></div>
+        </div>
+        <div class="source">來源：<a href="https://arxiv.org/abs/1703.10593">CycleGAN</a> §5–6, p.5–9；<a href="https://arxiv.org/abs/2111.05826">Palette</a> §4–5, p.3–8；<a href="https://arxiv.org/abs/2006.11239">DDPM</a> §4, p.5–7</div>
+      </section>
+
+      <section class="slide" aria-labelledby="s11">
+        <p class="eyebrow">總結</p>
+        <h2 id="s11">三個問題，抓住影像生成與轉換</h2>
+        <ul>
+          <li><strong>資料有沒有配對？</strong> 這決定 pix2pix 或 CycleGAN 類的監督方式。</li>
+          <li><strong>生成怎麼進行？</strong> GAN 一次產生影像；diffusion 逐步從雜訊去噪。</li>
+          <li><strong>要保留多少輸入？</strong> Palette 用輸入作條件；SDEdit 用加噪程度控制 guide 保真度。</li>
+        </ul>
+        <p class="lead">模型不只要產生好看的圖，也要符合資料、輸入條件和使用目的。</p>
+        <div class="source">本簡報由影像生成與影像轉換 Wiki 整理。<a href="../wiki/index.md">瀏覽 Wiki 索引</a>｜<a href="https://arxiv.org/abs/1611.07004">pix2pix</a> · <a href="https://arxiv.org/abs/1703.10593">CycleGAN</a> · <a href="https://arxiv.org/abs/2006.11239">DDPM</a> · <a href="https://arxiv.org/abs/2111.05826">Palette</a> · <a href="https://arxiv.org/abs/2108.01073">SDEdit</a></div>
+      </section>
+    </div>
+    <nav class="controls" aria-label="簡報控制">
+      <button id="prev" type="button" aria-label="上一張">← 上一張</button>
+      <div class="progress-wrap"><span id="counter" aria-live="polite">1 / 11</span><progress id="progress" max="11" value="1" aria-label="簡報進度"></progress></div>
+      <button id="next" type="button" aria-label="下一張">下一張 →</button>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const prev = document.getElementById('prev');
+      const next = document.getElementById('next');
+      const counter = document.getElementById('counter');
+      const progress = document.getElementById('progress');
+      let current = 0;
+      function show(index) {
+        current = Math.max(0, Math.min(slides.length - 1, index));
+        slides.forEach((slide, i) => {
+          slide.classList.toggle('active', i === current);
+          slide.setAttribute('aria-hidden', i === current ? 'false' : 'true');
+        });
+        counter.textContent = `${current + 1} / ${slides.length}`;
+        progress.value = current + 1;
+        prev.disabled = current === 0;
+        next.disabled = current === slides.length - 1;
+        document.title = `${slides[current].querySelector('h1, h2').textContent.trim()}｜影像生成與轉換`;
+      }
+      prev.addEventListener('click', () => show(current - 1));
+      next.addEventListener('click', () => show(current + 1));
+      document.addEventListener('keydown', event => {
+        if (event.key === 'ArrowRight' || event.key === 'PageDown') show(current + 1);
+        if (event.key === 'ArrowLeft' || event.key === 'PageUp') show(current - 1);
+        if (event.key === 'Home') show(0);
+        if (event.key === 'End') show(slides.length - 1);
+      });
+      show(0);
+    })();
+  </script>
+</body>
+</html>
